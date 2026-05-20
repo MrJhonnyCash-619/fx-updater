@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FX Rate Updater – Zoho Books</title>
+<script src="https://js.zohostatic.com/books/zohobooksjs/0.0.1/js/zohobooks-min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#F7F8FA;--surface:#FFFFFF;--border:#E2E6EE;--border-strong:#CBD1DF;
+    --text:#1A2035;--text-muted:#6B7590;--text-hint:#9BA3B8;
+    --blue:#1A5FFF;--blue-light:#EEF3FF;--blue-mid:#C7D8FF;
+    --green:#0F9060;--green-light:#E6F7F1;
+    --amber:#B86A00;--amber-light:#FFF5E0;
+    --red:#C0392B;--red-light:#FDEEEE;
+    --purple:#5A3FBF;--purple-light:#F0ECFF;
+    --radius:8px;--radius-lg:12px;
+    --font:'Geist',system-ui,sans-serif;
+  }
+  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:13px;min-height:100vh}
+  
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:12px;height:52px;position:sticky;top:0;z-index:100}
+  .topbar-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--text)}
+  .topbar-logo svg{flex-shrink:0}
+  .topbar-divider{width:1px;height:20px;background:var(--border);margin:0 4px}
+  .topbar-title{font-size:13px;color:var(--text-muted);font-weight:400}
+  .topbar-spacer{flex:1}
+  .topbar-org{font-size:12px;color:var(--text-hint);background:var(--bg);padding:4px 10px;border-radius:20px;border:1px solid var(--border)}
+
+  .main{padding:20px;max-width:1100px;margin:0 auto}
+
+  .filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px}
+  .field input,.field select{height:34px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:0 10px;font-size:13px;font-family:var(--font);color:var(--text);background:var(--surface);outline:none;transition:border .15s}
+  .field input:focus,.field select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,95,255,.1)}
+  .field input[type=date]{width:140px}
+  .field select{width:130px;cursor:pointer}
+  .btn{height:34px;border-radius:var(--radius);border:none;cursor:pointer;font-size:13px;font-family:var(--font);font-weight:500;padding:0 16px;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-primary:hover{background:#1450E0}
+  .btn-primary:disabled{background:#B0C2FF;cursor:not-allowed}
+  .btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border-strong)}
+  .btn-secondary:hover{background:var(--bg)}
+  .btn-success{background:var(--green);color:#fff}
+  .btn-success:hover{background:#0A7A50}
+  .btn-success:disabled{background:#8ECFC0;cursor:not-allowed}
+  .btn-sm{height:28px;font-size:12px;padding:0 10px}
+
+  .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+  .stat-label{font-size:11px;color:var(--text-muted);margin-bottom:4px;font-weight:500}
+  .stat-value{font-size:20px;font-weight:600;color:var(--text)}
+  .stat-value.blue{color:var(--blue)}
+  .stat-value.green{color:var(--green)}
+  .stat-value.amber{color:var(--amber)}
+  .stat-value.purple{color:var(--purple)}
+
+  .bulk-bar{background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:var(--radius);padding:10px 16px;display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .bulk-bar.hidden{display:none}
+  .bulk-label{font-size:13px;color:var(--blue);font-weight:500}
+  .bulk-spacer{flex:1}
+  .bulk-rate-wrap{display:flex;align-items:center;gap:8px}
+  .bulk-rate-wrap label{font-size:12px;color:var(--text-muted)}
+  .bulk-rate-wrap input{width:90px;height:30px;border:1px solid var(--border-strong);border-radius:6px;padding:0 8px;font-size:13px;font-family:var(--font);outline:none}
+  .bulk-rate-wrap input:focus{border-color:var(--blue)}
+
+  .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+  .table-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+  .table-header-title{font-size:13px;font-weight:600;color:var(--text)}
+  .table-header-count{font-size:12px;color:var(--text-muted);background:var(--bg);border:1px solid var(--border);padding:2px 8px;border-radius:20px}
+  .table-header-spacer{flex:1}
+
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  thead th{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;padding:9px 14px;background:var(--bg);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+  thead th.check-col{width:36px;text-align:center}
+  thead th.type-col{width:80px}
+  thead th.num-col{width:110px}
+  thead th.date-col{width:90px}
+  thead th.party-col{width:160px;overflow:hidden;text-overflow:ellipsis}
+  thead th.curr-col{width:65px;text-align:center}
+  thead th.amt-col{width:100px;text-align:right}
+  thead th.cur-rate-col{width:90px;text-align:right}
+  thead th.new-rate-col{width:120px;text-align:right}
+  thead th.status-col{width:80px;text-align:center}
+
+  tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+  tbody tr:hover{background:#FAFBFD}
+  tbody tr:last-child{border-bottom:none}
+  tbody tr.selected{background:var(--blue-light)}
+  tbody td{padding:9px 14px;font-size:12px;color:var(--text);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  tbody td.check-col{text-align:center}
+  tbody td.amt-col,tbody td.cur-rate-col{text-align:right;font-variant-numeric:tabular-nums}
+  tbody td.curr-col{text-align:center}
+  tbody td.status-col{text-align:center}
+
+  .type-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .type-badge.bill{background:var(--purple-light);color:var(--purple)}
+  .type-badge.invoice{background:var(--blue-light);color:var(--blue)}
+
+  .curr-pill{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600;background:var(--amber-light);color:var(--amber)}
+
+  .status-dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500}
+  .status-dot::before{content:'';width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .status-dot.pending::before{background:var(--text-hint)}
+  .status-dot.pending{color:var(--text-hint)}
+  .status-dot.updating::before{background:var(--blue);animation:pulse 1s infinite}
+  .status-dot.updating{color:var(--blue)}
+  .status-dot.done::before{background:var(--green)}
+  .status-dot.done{color:var(--green)}
+  .status-dot.error::before{background:var(--red)}
+  .status-dot.error{color:var(--red)}
+
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  .rate-input{width:90px;height:28px;border:1px solid var(--border-strong);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--font);color:var(--text);text-align:right;outline:none;transition:border .15s}
+  .rate-input:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(26,95,255,.1)}
+  .rate-input.changed{border-color:var(--amber);background:var(--amber-light)}
+  .rate-input.applied{border-color:var(--green);background:var(--green-light)}
+
+  .empty-state{text-align:center;padding:52px 20px}
+  .empty-icon{font-size:36px;margin-bottom:12px;opacity:.3}
+  .empty-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px}
+  .empty-sub{font-size:13px;color:var(--text-muted)}
+
+  .loading-row td{text-align:center;padding:40px;color:var(--text-muted)}
+  .spinner{display:inline-block;width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .toast-wrap{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:999}
+  .toast{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;font-size:13px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,.1);animation:slideIn .2s ease;max-width:320px}
+  .toast.success{border-left:3px solid var(--green)}
+  .toast.error{border-left:3px solid var(--red)}
+  .toast.info{border-left:3px solid var(--blue)}
+  @keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+  .progress-bar-wrap{height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden;display:none}
+  .progress-bar{height:100%;background:var(--blue);border-radius:2px;transition:width .3s;width:0%}
+
+  input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:var(--blue)}
+
+  .diff-tag{font-size:10px;padding:1px 5px;border-radius:3px;margin-left:4px;font-weight:600}
+  .diff-tag.up{background:var(--green-light);color:var(--green)}
+  .diff-tag.down{background:var(--red-light);color:var(--red)}
+  .diff-tag.same{background:var(--bg);color:var(--text-hint)}
+
+  .connect-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px 32px;margin-bottom:16px}
+  .connect-title{font-size:15px;font-weight:600;margin-bottom:6px}
+  .connect-sub{font-size:13px;color:var(--text-muted);margin-bottom:18px}
+  .connect-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:500px}
+  .connect-grid .field{width:100%}
+  .connect-grid .field input,.connect-grid .field select{width:100%}
+  .hint{font-size:11px;color:var(--text-hint);margin-top:5px}
+
+  .mode-tabs{display:flex;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:3px;width:fit-content;margin-bottom:16px}
+  .mode-tab{padding:5px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text-muted);transition:all .15s;border:none;background:none;font-family:var(--font)}
+  .mode-tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-logo">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+      <rect width="22" height="22" rx="6" fill="#1A5FFF"/>
+      <path d="M5 11h12M11 5l6 6-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    FX Updater
+  </div>
+  <div class="topbar-divider"></div>
+  <span class="topbar-title">Exchange Rate Bulk Editor</span>
+  <div class="topbar-spacer"></div>
+  <span class="topbar-org" id="orgLabel">Not connected</span>
+</div>
+
+<div class="main">
+
+  <div class="connect-panel" id="connectPanel">
+    <div class="connect-title">Connect to Zoho Books</div>
+    <div class="connect-sub">Enter your organisation details to load transactions. Your access token is used only within this session and never stored.</div>
+    <div class="connect-grid">
+      <div class="field">
+        <label>Organisation ID</label>
+        <input type="text" id="orgId" placeholder="e.g. 686XXXXXX" />
+      </div>
+      <div class="field">
+        <label>Region</label>
+        <select id="region">
+          <option value="https://www.zohoapis.com">Global (.com)</option>
+          <option value="https://www.zohoapis.eu">Europe (.eu)</option>
+          <option value="https://www.zohoapis.in">India (.in)</option>
+          <option value="https://www.zohoapis.com.au">Australia (.au)</option>
+          <option value="https://www.zohoapis.jp">Japan (.jp)</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>OAuth Access Token</label>
+        <input type="password" id="accessToken" placeholder="Paste your access token here" style="width:100%;font-family:monospace;font-size:12px"/>
+        <div class="hint">Generate via Zoho API Console → OAuth → Self Client → scope: ZohoBooks.bills.UPDATE, ZohoBooks.invoices.UPDATE, ZohoBooks.bills.READ, ZohoBooks.invoices.READ</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn btn-primary" onclick="connectZoho()">Connect & Load</button>
+      <button class="btn btn-secondary" onclick="useDemoMode()">Use demo data</button>
+    </div>
+  </div>
+
+  <div id="mainContent" style="display:none">
+
+    <div class="filter-bar">
+      <div class="field">
+        <label>From</label>
+        <input type="date" id="dateFrom" />
+      </div>
+      <div class="field">
+        <label>To</label>
+        <input type="date" id="dateTo" />
+      </div>
+      <div class="field">
+        <label>Currency</label>
+        <select id="currFilter">
+          <option value="">All currencies</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Type</label>
+        <select id="typeFilter">
+          <option value="">Bills &amp; Invoices</option>
+          <option value="bill">Bills only</option>
+          <option value="invoice">Invoices only</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" id="fetchBtn" onclick="fetchRecords()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 10l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Load Records
+      </button>
+      <button class="btn btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+
+    <div class="stats-row" id="statsRow" style="display:none">
+      <div class="stat-card">
+        <div class="stat-label">Total records</div>
+        <div class="stat-value blue" id="statTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bills</div>
+        <div class="stat-value purple" id="statBills">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Invoices</div>
+        <div class="stat-value" id="statInvoices">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Rates changed</div>
+        <div class="stat-value amber" id="statChanged">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Updated</div>
+        <div class="stat-value green" id="statDone">0</div>
+      </div>
+    </div>
+
+    <div class="bulk-bar hidden" id="bulkBar">
+      <span class="bulk-label" id="bulkLabel">0 selected</span>
+      <div class="bulk-rate-wrap">
+        <label>Set rate for all selected:</label>
+        <input type="number" id="bulkRateInput" step="0.00001" min="0" placeholder="e.g. 3.9725" />
+        <button class="btn btn-sm btn-secondary" onclick="applyBulkRate()">Apply to selected</button>
+      </div>
+      <div class="bulk-spacer"></div>
+      <button class="btn btn-sm btn-success" id="updateSelectedBtn" onclick="updateSelected()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 7l3 3 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Update in Zoho Books
+      </button>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-header-title">Transactions</span>
+        <span class="table-header-count" id="recordCount">0 records</span>
+        <div class="table-header-spacer"></div>
+        <button class="btn btn-sm btn-secondary" id="selectAllBtn" onclick="toggleSelectAll()" style="display:none">Select all</button>
+        <button class="btn btn-sm btn-success" id="updateAllBtn" onclick="updateAllChanged()" style="display:none">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 7l3 3 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Push all changes
+        </button>
+      </div>
+      <div class="progress-bar-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th class="check-col"><input type="checkbox" id="masterCheck" onchange="masterToggle(this)"></th>
+              <th class="type-col">Type</th>
+              <th class="num-col">Number</th>
+              <th class="date-col">Date</th>
+              <th class="party-col">Party</th>
+              <th class="curr-col">Curr.</th>
+              <th class="amt-col">Amount</th>
+              <th class="cur-rate-col">Current rate</th>
+              <th class="new-rate-col">New rate</th>
+              <th class="status-col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr class="loading-row"><td colspan="10"><div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">No records loaded</div><div class="empty-sub">Connect and set a date range, then click Load Records</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+let records = [];
+let orgId = '', accessToken = '', baseUrl = '';
+let demoMode = false;
+let selectedIds = new Set();
+let doneIds = new Set();
+let changedCount = 0;
+
+function setDefaults(){
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const first = new Date(y, m, 1);
+  const last  = new Date(y, m+1, 0);
+  document.getElementById('dateFrom').value = fmt(first);
+  document.getElementById('dateTo').value   = fmt(last);
+}
+function fmt(d){ return d.toISOString().split('T')[0]; }
+
+function toast(msg, type='info', dur=3500){
+  const w = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  t.className = 'toast '+type;
+  t.textContent = msg;
+  w.appendChild(t);
+  setTimeout(()=>t.remove(), dur);
+}
+
+function connectZoho(){
+  orgId       = document.getElementById('orgId').value.trim();
+  accessToken = document.getElementById('accessToken').value.trim();
+  baseUrl     = document.getElementById('region').value;
+  if(!orgId || !accessToken){ toast('Please enter Organisation ID and Access Token','error'); return; }
+  document.getElementById('orgLabel').textContent = 'Org: '+orgId;
+  document.getElementById('connectPanel').style.display = 'none';
+  document.getElementById('mainContent').style.display  = 'block';
+  toast('Connected to Zoho Books','success');
+  setDefaults();
+}
+
+function useDemoMode(){
+  demoMode = true;
+  orgId = 'DEMO';
+  document.getElementById('orgLabel').textContent = 'Demo mode';
+  document.getElementById('connectPanel').style.display = 'none';
+  document.getElementById('mainContent').style.display  = 'block';
+  toast('Using demo data — no real API calls will be made','info');
+  setDefaults();
+}
+
+function getDemoData(){
+  const base = [
+    {id:'B001',type:'bill',  number:'BILL-001',date:'2026-04-02',party:'Infinite Dreams SAS',  currency:'EUR',amount:1970.00,rate:4.2100},
+    {id:'B002',type:'bill',  number:'BILL-002',date:'2026-04-06',party:'SELAS AGN Avocats',    currency:'EUR',amount:1600.00,rate:4.2050},
+    {id:'B003',type:'bill',  number:'BILL-003',date:'2026-04-09',party:'Podcast Studio Paris', currency:'EUR',amount:1175.71,rate:4.2300},
+    {id:'B004',type:'bill',  number:'BILL-004',date:'2026-04-15',party:'Vimeo Inc',             currency:'USD',amount:129.60,rate:3.6720},
+    {id:'B005',type:'bill',  number:'BILL-005',date:'2026-04-18',party:'Esky Eskyeu',           currency:'EUR',amount:818.87,rate:4.2100},
+    {id:'B006',type:'bill',  number:'BILL-006',date:'2026-04-27',party:'Laura Boivin',          currency:'EUR',amount:475.00,rate:4.1700},
+    {id:'I001',type:'invoice',number:'INV-0041',date:'2026-04-07',party:'Erwan Deschamps',       currency:'EUR',amount:6500.00,rate:4.2050},
+    {id:'I002',type:'invoice',number:'INV-0042',date:'2026-04-08',party:'1 Adair Formation',     currency:'EUR',amount:798.34,rate:4.2300},
+    {id:'I003',type:'invoice',number:'INV-0043',date:'2026-04-16',party:'REPXPER',               currency:'EUR',amount:3250.00,rate:4.2100},
+    {id:'I004',type:'invoice',number:'INV-0044',date:'2026-04-20',party:'Okami Protection',      currency:'EUR',amount:2400.00,rate:4.1800},
+    {id:'I005',type:'invoice',number:'INV-0045',date:'2026-04-30',party:'Charles Denis Coaching',currency:'USD',amount:550.00, rate:3.6720},
+  ];
+  return base.map(r=>({...r, newRate: r.rate, status:'pending'}));
+}
+
+async function fetchRecords(){
+  const from     = document.getElementById('dateFrom').value;
+  const to       = document.getElementById('dateTo').value;
+  const curr     = document.getElementById('currFilter').value;
+  const typeF    = document.getElementById('typeFilter').value;
+  if(!from||!to){toast('Select a date range','error');return;}
+
+  const btn = document.getElementById('fetchBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Loading…';
+  showLoading();
+
+  if(demoMode){
+    await sleep(800);
+    let data = getDemoData().filter(r=>{
+      if(curr && r.currency!==curr) return false;
+      if(typeF && r.type!==typeF) return false;
+      if(r.date<from||r.date>to) return false;
+      return true;
+    });
+    records = data;
+    afterFetch();
+    btn.disabled = false;
+    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 10l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Load Records';
+    return;
+  }
+
+  try{
+    const headers = {'Authorization':'Zoho-oauthtoken '+accessToken,'Content-Type':'application/json'};
+    const params  = `organization_id=${orgId}&date_start=${from}&date_end=${to}&per_page=200`;
+
+    let allRec = [];
+
+    if(!typeF||typeF==='bill'){
+      const rb = await fetch(`${baseUrl}/books/v3/bills?${params}`, {headers});
+      const jb = await rb.json();
+      if(jb.code!==0){toast('Bills API error: '+jb.message,'error');}
+      else{
+        (jb.bills||[]).forEach(b=>{
+          if(b.currency_code!=='AED'){
+            allRec.push({id:b.bill_id,type:'bill',number:b.bill_number,date:b.date,party:b.vendor_name,currency:b.currency_code,amount:b.total,rate:b.exchange_rate,newRate:b.exchange_rate,status:'pending'});
+          }
+        });
+      }
+    }
+
+    if(!typeF||typeF==='invoice'){
+      const ri = await fetch(`${baseUrl}/books/v3/invoices?${params}`, {headers});
+      const ji = await ri.json();
+      if(ji.code!==0){toast('Invoices API error: '+ji.message,'error');}
+      else{
+        (ji.invoices||[]).forEach(inv=>{
+          if(inv.currency_code!=='AED'){
+            allRec.push({id:inv.invoice_id,type:'invoice',number:inv.invoice_number,date:inv.date,party:inv.customer_name,currency:inv.currency_code,amount:inv.total,rate:inv.exchange_rate,newRate:inv.exchange_rate,status:'pending'});
+          }
+        });
+      }
+    }
+
+    if(curr) allRec = allRec.filter(r=>r.currency===curr);
+    records = allRec;
+    afterFetch();
+  }catch(e){
+    toast('Network error: '+e.message,'error');
+    showEmpty('Connection error','Could not reach Zoho Books API. Check your token and network.');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 10l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Load Records';
+}
+
+function afterFetch(){
+  selectedIds.clear(); doneIds.clear(); changedCount = 0;
+  populateCurrFilter();
+  renderTable();
+  updateStats();
+  document.getElementById('statsRow').style.display = 'grid';
+  document.getElementById('selectAllBtn').style.display = '';
+  document.getElementById('updateAllBtn').style.display = '';
+  toast(`Loaded ${records.length} records`,'success');
+}
+
+function populateCurrFilter(){
+  const sel  = document.getElementById('currFilter');
+  const cur  = sel.value;
+  const currs = [...new Set(records.map(r=>r.currency))].sort();
+  const opts  = currs.map(c=>`<option value="${c}">${c}</option>`).join('');
+  sel.innerHTML = '<option value="">All currencies</option>'+opts;
+  if(cur) sel.value = cur;
+}
+
+function renderTable(){
+  const body = document.getElementById('tableBody');
+  document.getElementById('recordCount').textContent = records.length+' records';
+  if(!records.length){ showEmpty('No matching records','Try adjusting the date range or filters'); return; }
+
+  body.innerHTML = records.map((r,i)=>{
+    const changed = r.newRate !== r.rate;
+    const diff    = r.rate > 0 ? ((r.newRate - r.rate)/r.rate*100) : 0;
+    const diffTag = changed
+      ? `<span class="diff-tag ${diff>0?'up':'down'}">${diff>0?'+':''}${diff.toFixed(2)}%</span>`
+      : `<span class="diff-tag same">—</span>`;
+
+    const checked = selectedIds.has(r.id) ? 'checked' : '';
+    const selClass = selectedIds.has(r.id) ? 'selected' : '';
+    const inputClass = doneIds.has(r.id) ? 'applied' : (changed ? 'changed' : '');
+
+    return `<tr id="row_${r.id}" class="${selClass}">
+      <td class="check-col"><input type="checkbox" ${checked} onchange="toggleRow('${r.id}',this)"></td>
+      <td><span class="type-badge ${r.type}">${r.type}</span></td>
+      <td style="font-weight:500;color:var(--blue)">${r.number}</td>
+      <td style="color:var(--text-muted)">${r.date}</td>
+      <td title="${r.party}" style="overflow:hidden;text-overflow:ellipsis">${r.party}</td>
+      <td class="curr-col"><span class="curr-pill">${r.currency}</span></td>
+      <td class="amt-col">${Number(r.amount).toLocaleString('en-AE',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td class="cur-rate-col" style="color:var(--text-muted)">${r.rate.toFixed(5)}</td>
+      <td style="text-align:right">
+        <input class="rate-input ${inputClass}" type="number" step="0.00001" value="${r.newRate.toFixed(5)}"
+               onchange="rateChanged('${r.id}',this.value)" oninput="rateChanged('${r.id}',this.value)" />
+        ${diffTag}
+      </td>
+      <td class="status-col"><span class="status-dot ${r.status}">${r.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function rateChanged(id, val){
+  const rec = records.find(r=>r.id===id);
+  if(!rec) return;
+  const newVal = parseFloat(val);
+  if(isNaN(newVal)||newVal<=0) return;
+  const wasChanged = rec.newRate !== rec.rate;
+  rec.newRate = newVal;
+  const isChanged = newVal !== rec.rate;
+  if(wasChanged !== isChanged) changedCount += isChanged ? 1 : -1;
+  updateStats();
+  const input = document.querySelector(`#row_${id} .rate-input`);
+  if(input){
+    input.className = 'rate-input '+(doneIds.has(id)?'applied':(isChanged?'changed':''));
+  }
+  const diffTag = document.querySelector(`#row_${id} .diff-tag`);
+  if(diffTag && rec.rate > 0){
+    const diff = (newVal - rec.rate)/rec.rate*100;
+    if(isChanged){
+      diffTag.className = 'diff-tag '+(diff>0?'up':'down');
+      diffTag.textContent = (diff>0?'+':'')+diff.toFixed(2)+'%';
+    }else{
+      diffTag.className='diff-tag same'; diffTag.textContent='—';
+    }
+  }
+}
+
+function toggleRow(id, checkbox){
+  if(checkbox.checked){ selectedIds.add(id); }
+  else{ selectedIds.delete(id); }
+  const row = document.getElementById('row_'+id);
+  if(row) row.className = checkbox.checked ? 'selected' : '';
+  updateBulkBar();
+}
+
+function masterToggle(cb){
+  records.forEach(r=>{
+    if(cb.checked) selectedIds.add(r.id); else selectedIds.delete(r.id);
+    const row = document.getElementById('row_'+r.id);
+    if(row) row.className = cb.checked ? 'selected' : '';
+    const chk = row?.querySelector('input[type=checkbox]');
+    if(chk) chk.checked = cb.checked;
+  });
+  updateBulkBar();
+}
+
+function toggleSelectAll(){
+  const allSel = selectedIds.size === records.length;
+  document.getElementById('masterCheck').checked = !allSel;
+  masterToggle({checked:!allSel});
+}
+
+function updateBulkBar(){
+  const bar = document.getElementById('bulkBar');
+  if(selectedIds.size > 0){
+    bar.classList.remove('hidden');
+    document.getElementById('bulkLabel').textContent = `${selectedIds.size} selected`;
+  } else {
+    bar.classList.add('hidden');
+  }
+}
+
+function applyBulkRate(){
+  const val = parseFloat(document.getElementById('bulkRateInput').value);
+  if(isNaN(val)||val<=0){toast('Enter a valid rate','error');return;}
+  selectedIds.forEach(id=>{
+    const rec = records.find(r=>r.id===id);
+    if(rec){ rec.newRate = val; }
+    const input = document.querySelector(`#row_${id} .rate-input`);
+    if(input){ input.value = val.toFixed(5); rateChanged(id, val); }
+  });
+  toast(`Rate ${val.toFixed(5)} applied to ${selectedIds.size} records`,'success');
+}
+
+async function updateSelected(){
+  const ids = [...selectedIds];
+  if(!ids.length){toast('No records selected','error');return;}
+  await pushUpdates(ids.filter(id=>{ const r=records.find(x=>x.id===id); return r&&r.newRate!==r.rate||true; }));
+}
+
+async function updateAllChanged(){
+  const ids = records.filter(r=>r.newRate!==r.rate).map(r=>r.id);
+  if(!ids.length){toast('No rate changes to push','info');return;}
+  await pushUpdates(ids);
+}
+
+async function pushUpdates(ids){
+  if(!ids.length) return;
+  const prog = document.getElementById('progressWrap');
+  const bar  = document.getElementById('progressBar');
+  prog.style.display = 'block'; bar.style.width = '0%';
+
+  let done = 0, errors = 0;
+  for(const id of ids){
+    const rec = records.find(r=>r.id===id);
+    if(!rec) continue;
+    setStatus(id,'updating');
+    try{
+      if(demoMode){ await sleep(300+Math.random()*300); }
+      else{
+        const endpoint = rec.type==='bill' ? `bills/${id}` : `invoices/${id}`;
+        const body = JSON.stringify({exchange_rate: rec.newRate});
+        const res  = await fetch(`${baseUrl}/books/v3/${endpoint}?organization_id=${orgId}`,{
+          method:'PUT',headers:{'Authorization':'Zoho-oauthtoken '+accessToken,'Content-Type':'application/json'},body
+        });
+        const j = await res.json();
+        if(j.code!==0) throw new Error(j.message);
+      }
+      rec.rate = rec.newRate;
+      doneIds.add(id);
+      setStatus(id,'done');
+      const input = document.querySelector(`#row_${id} .rate-input`);
+      if(input) input.className='rate-input applied';
+      done++;
+    }catch(e){
+      setStatus(id,'error');
+      errors++;
+    }
+    bar.style.width = Math.round((done+errors)/ids.length*100)+'%';
+  }
+
+  changedCount = records.filter(r=>r.newRate!==r.rate).length;
+  updateStats();
+  if(errors) toast(`${done} updated, ${errors} failed`,'error',5000);
+  else toast(`${done} records updated successfully ✓`,'success');
+  setTimeout(()=>{ prog.style.display='none'; bar.style.width='0%'; },1500);
+}
+
+function setStatus(id, status){
+  const rec = records.find(r=>r.id===id);
+  if(rec) rec.status = status;
+  const cell = document.querySelector(`#row_${id} .status-dot`);
+  if(cell){ cell.className='status-dot '+status; cell.textContent=status; }
+}
+
+function updateStats(){
+  const bills    = records.filter(r=>r.type==='bill').length;
+  const invoices = records.filter(r=>r.type==='invoice').length;
+  const changed  = records.filter(r=>r.newRate!==r.rate).length;
+  const done     = doneIds.size;
+  document.getElementById('statTotal').textContent    = records.length;
+  document.getElementById('statBills').textContent    = bills;
+  document.getElementById('statInvoices').textContent = invoices;
+  document.getElementById('statChanged').textContent  = changed;
+  document.getElementById('statDone').textContent     = done;
+}
+
+function showLoading(){
+  document.getElementById('tableBody').innerHTML =
+    '<tr class="loading-row"><td colspan="10"><span class="spinner"></span>Loading transactions…</td></tr>';
+}
+
+function showEmpty(title, sub){
+  document.getElementById('tableBody').innerHTML =
+    `<tr><td colspan="10"><div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">${title}</div><div class="empty-sub">${sub}</div></div></td></tr>`;
+}
+
+function clearAll(){
+  records = []; selectedIds.clear(); doneIds.clear(); changedCount = 0;
+  showEmpty('No records loaded','Set a date range and click Load Records');
+  document.getElementById('statsRow').style.display = 'none';
+  document.getElementById('selectAllBtn').style.display = 'none';
+  document.getElementById('updateAllBtn').style.display = 'none';
+  document.getElementById('bulkBar').classList.add('hidden');
+  document.getElementById('recordCount').textContent = '0 records';
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+setDefaults();
+</script>
+</body>
+</html>
